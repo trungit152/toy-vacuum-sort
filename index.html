@@ -932,7 +932,9 @@ function drawSuckLine(){
   ctx.setLineDash([10, 7]);
   ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 + w, y); ctx.stroke();
   ctx.setLineDash([]);
-  if (off && G.belowT > .4){
+  // đang có lời hướng dẫn trên màn thì không chèn thêm nhắc này, tránh hai hộp chữ chồng nhau
+  const tutBusy = G.tut.on && (G.tut.phase === 1 || G.tut.phase === 3);
+  if (off && G.belowT > .4 && !tutBusy){
     ctx.globalAlpha = Math.min(1, (G.belowT - .4) * 3);
     ctx.fillStyle = '#6b5340'; ctx.font = '800 11px Nunito,sans-serif'; ctx.textAlign = 'center';
     ctx.fillText('▲ LIFT UP TO SUCK', VW/2, y + 4 + h/2 + 4);
@@ -1341,6 +1343,13 @@ cv.addEventListener('pointerdown', e=>{
   const k = machineAt(p);
   if (k < 0) return;
   cv.setPointerCapture(e.pointerId);
+  // Bấm vào máy nghĩa là người chơi đã đọc xong và đang chơi tiếp -> tắt ngay lời hướng dẫn
+  // đang đếm giờ, khỏi chồng lên nhắc "đưa vòi lên". Pha 0 thì giữ, vì bấm máy chính là
+  // thao tác pha đó đang dạy.
+  if (G.tut.on){
+    if (G.tut.phase === 1){ G.tut.phase = 2; G.tut.t = 0; }
+    else if (G.tut.phase === 3) endTutorial();
+  }
   G.holdK = k; G.suckT = SUCK_INTERVAL;   // hút ngay nhịp đầu khi đưa lên trên vạch
   setAim(p);                              // điểm bấm nằm ở băng chuyền => dưới vạch => chưa hút
   G.belowT = 0;
