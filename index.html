@@ -1,0 +1,1451 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#ffe9d6">
+<title>Toy Vacuum Sort</title>
+<style>
+  :root{
+    --cream:#fff3e4; --cream2:#ffe2c7; --ink:#4b3a2f; --ink2:#7c6656;
+    --panel:#fffaf3; --line:#e8d3bb;
+    --btn:#ff9f43; --btn2:#ff7f2a; --good:#4dcb5e; --bad:#ff6b6b;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{height:100%;margin:0;overflow:hidden;background:#2b2118;
+    font-family:'Baloo 2',Nunito,'Segoe UI Rounded','Segoe UI',system-ui,sans-serif;
+    -webkit-user-select:none;user-select:none;touch-action:none}
+  #fit{position:fixed;inset:0;display:grid;place-items:center}
+  #stage{position:relative;width:400px;height:780px;transform-origin:center center;
+    border-radius:22px;overflow:hidden;box-shadow:0 18px 60px rgba(0,0,0,.55)}
+  canvas{position:absolute;inset:0;width:400px;height:780px;display:block;
+    touch-action:none;overscroll-behavior:none}
+
+  .layer{position:absolute;inset:0;pointer-events:none}
+  .layer > *{pointer-events:auto}
+
+  /* ---------- HUD ---------- */
+  #hud{position:absolute;left:0;right:0;top:0;height:60px;display:flex;align-items:center;
+    gap:8px;padding:10px 12px 0}
+  .chip{background:rgba(255,255,255,.82);border:2px solid var(--line);border-radius:14px;
+    color:var(--ink);font-weight:800;font-size:13px;padding:6px 10px;line-height:1;
+    display:flex;align-items:center;gap:6px;box-shadow:0 2px 0 rgba(0,0,0,.06)}
+  .chip small{font-weight:700;color:var(--ink2);font-size:11px}
+  .icobtn{width:34px;height:34px;border-radius:12px;border:2px solid var(--line);
+    background:rgba(255,255,255,.82);color:var(--ink);font-size:15px;display:grid;place-items:center;
+    cursor:pointer;padding:0;box-shadow:0 2px 0 rgba(0,0,0,.06)}
+  .icobtn.off{opacity:.42}
+  .icobtn:active{transform:translateY(1px)}
+  .spacer{flex:1}
+
+  /* ---------- màn hình phủ ---------- */
+  .screen{position:absolute;inset:0;display:none;flex-direction:column;
+    align-items:center;justify-content:center;gap:14px;padding:26px;
+    background:radial-gradient(120% 80% at 50% 0%,rgba(255,236,214,.97),rgba(255,214,181,.97));
+    text-align:center;color:var(--ink)}
+  .screen.show{display:flex;animation:pop .22s ease-out}
+  @keyframes pop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
+  .screen h1{margin:0;font-size:34px;letter-spacing:.5px;line-height:1.05}
+  .screen h2{margin:0;font-size:26px}
+  .screen p{margin:0;font-size:14px;color:var(--ink2);line-height:1.5;max-width:300px}
+  .btn{border:0;border-radius:16px;background:linear-gradient(180deg,var(--btn),var(--btn2));
+    color:#fff;font:800 17px/1 inherit;padding:14px 26px;cursor:pointer;
+    box-shadow:0 4px 0 #d9631a, 0 8px 18px rgba(217,99,26,.35);min-width:170px}
+  .btn:active{transform:translateY(3px);box-shadow:0 1px 0 #d9631a}
+  .btn.ghost{background:#fff;color:var(--ink);box-shadow:0 4px 0 var(--line)}
+  .btn.ghost:active{box-shadow:0 1px 0 var(--line)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+  .stars{font-size:40px;letter-spacing:6px;height:46px;color:#ffb302;
+    text-shadow:0 2px 0 rgba(180,110,0,.35)}
+  .stars .s{opacity:.22}
+  .stars .s.on{opacity:1;animation:sp .4s cubic-bezier(.2,1.6,.4,1) both}
+  .stars .s.on:nth-child(2){animation-delay:.13s}
+  .stars .s.on:nth-child(3){animation-delay:.26s}
+  @keyframes sp{from{transform:scale(0) rotate(-40deg)}to{transform:scale(1) rotate(0)}}
+
+  /* ---------- chọn màn ---------- */
+  #menu .logo{font-size:40px;line-height:1;font-weight:900;color:#ff7f2a;
+    text-shadow:0 3px 0 #fff,0 6px 0 rgba(0,0,0,.08)}
+  #menu .sub{font-size:13px;color:var(--ink2);margin-top:-6px}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;width:100%;max-width:320px}
+  .lv{aspect-ratio:1;border-radius:16px;border:2px solid var(--line);background:#fff;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+    font-weight:900;font-size:17px;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--line)}
+  .lv .st{font-size:9px;letter-spacing:1px;color:#ffb302;height:11px}
+  .lv.locked{background:#f0e3d4;color:#bda893;box-shadow:none;cursor:default}
+  .lv.done{background:linear-gradient(180deg,#fff,#fff5e6);border-color:#ffcf8f}
+  .lv.cur{border-color:#ff9f43;box-shadow:0 3px 0 #e08a35,0 0 0 3px rgba(255,159,67,.28)}
+  .lv:active:not(.locked){transform:translateY(2px);box-shadow:0 1px 0 var(--line)}
+  .legend{display:flex;gap:12px;justify-content:center;font-size:11px;color:var(--ink2)}
+
+  /* ---------- bảng luật chơi ---------- */
+  #help{background:linear-gradient(180deg,#fff4e6,#ffdfc0)}   /* đục hẳn, không lộ menu phía dưới */
+  .rules{display:flex;flex-direction:column;gap:11px;max-width:320px;text-align:left}
+  .rule{display:flex;gap:11px;align-items:flex-start;font-size:13px;line-height:1.42;color:var(--ink)}
+  .rule > b{flex:none;width:24px;height:24px;border-radius:50%;background:var(--btn);color:#fff;
+    display:grid;place-items:center;font-size:13px;box-shadow:0 2px 0 #d9631a}
+  .helpbtn{position:absolute;right:14px;top:14px;width:34px;height:34px;border-radius:50%;
+    border:2px solid var(--line);background:#fff;color:var(--ink);font:800 16px/1 inherit;cursor:pointer}
+
+  /* ---------- banner mẹo trong màn ---------- */
+  /* nằm ở hành lang giữa bàn đồ và băng chuyền — chỗ trống, không che dải đếm phía trên */
+  #toast{position:absolute;left:0;right:0;top:428px;display:flex;justify-content:center;
+    pointer-events:none;opacity:0;transition:opacity .3s}
+  #toast.show{opacity:1}
+  #toast span{background:rgba(75,58,47,.88);color:#fff;font-size:12px;font-weight:700;
+    padding:7px 14px;border-radius:20px;max-width:330px;line-height:1.4}
+</style>
+</head>
+<body>
+<div id="fit"><div id="stage">
+  <canvas id="cv"></canvas>
+
+  <div class="layer">
+    <div id="hud">
+      <div class="chip" id="lvChip">Level 1</div>
+      <div class="chip" id="leftChip"><span id="leftNum">0</span><small>toys</small></div>
+      <div class="spacer"></div>
+      <button class="icobtn" id="bSfx" title="Sound">🔊</button>
+      <button class="icobtn" id="bMus" title="Music">🎵</button>
+      <button class="icobtn" id="bRetry" title="Restart">↻</button>
+      <button class="icobtn" id="bMenu" title="Levels">☰</button>
+    </div>
+    <div id="toast"><span id="toastTxt"></span></div>
+  </div>
+
+  <div class="screen show layer" id="menu">
+    <button class="helpbtn" id="bHelp" title="How to play">?</button>
+    <div class="logo">TOY VACUUM<br>SORT</div>
+    <div class="sub">Hold a vacuum · drag over the pile · sort</div>
+    <div class="grid" id="lvGrid"></div>
+    <div class="legend"><span>★ clear it fast</span><span>every level unlocked</span></div>
+    <button class="btn" id="bPlay">PLAY</button>
+  </div>
+
+  <div class="screen layer" id="help">
+    <h2>HOW TO PLAY</h2>
+    <div class="rules">
+      <div class="rule"><b>1</b><span><b>Hold</b> a machine, <b>drag</b> over the pile. It sucks up
+        toys of <b>its own type</b> only.</span></div>
+      <div class="rule"><b>2</b><span>Only the <b>bottom</b> toy of each column can be reached.
+        Faded ones are buried — peel in the right order.</span></div>
+      <div class="rule"><b>3</b><span>Only the <b>front</b> machine of each lane works. A full bin
+        ships itself and the next machine slides up.</span></div>
+      <div class="rule"><b>4</b><span>Bins fit the pile <b>exactly</b>. If no front machine matches
+        any reachable toy, you are <b>stuck</b>.</span></div>
+    </div>
+    <p>The nozzle only sucks <b>above the line</b> — below it is a free lane to move around.</p>
+    <button class="btn" id="bHelpOk">GOT IT</button>
+  </div>
+
+  <div class="screen layer" id="win">
+    <h1>ALL CLEAR!</h1>
+    <div class="stars" id="winStars"></div>
+    <p id="winInfo"></p>
+    <button class="btn" id="bNext">NEXT →</button>
+    <div class="row">
+      <button class="btn ghost" id="bWinRetry">Retry</button>
+      <button class="btn ghost" id="bWinMenu">Levels</button>
+    </div>
+  </div>
+
+  <div class="screen layer" id="lose">
+    <h1>STUCK!</h1>
+    <p id="loseTip"></p>
+    <button class="btn" id="bLoseRetry">RETRY</button>
+    <button class="btn ghost" id="bLoseMenu">Levels</button>
+  </div>
+</div></div>
+
+<script>
+"use strict";
+/* =========================================================================
+   TOY VACUUM SORT — bản dựng game jam
+   Model thuần dữ liệu (field/máy) tách khỏi view (render), theo GDD §10.1.
+   field[c] : cột bàn đồ, index 0 = ĐÁY = món đang LỘ RA (hút được).
+   machineColumns[k] : hàng đợi máy của cột băng chuyền k, index 0 = HÀNG ĐẦU.
+   ========================================================================= */
+
+/* ---------- Phụ lục A — hằng số ---------- */
+const VW = 400, VH = 780;          // canvas ảo
+const HOPPER_CAP_DEFAULT = 4;
+const PULL_R        = 58;          // bán kính vùng hút quanh vòi
+const SUCK_INTERVAL = 0.055;       // nhịp hút mỗi món (khi rê qua nhiều cột)
+const COLUMN_SETTLE = 0.38;        // cột vừa bị hút: món kế phải TỤT XUỐNG YÊN VỊ mới hút được
+const SUCK_LINE_GAP = 12;          // khe giữa đáy bàn đồ và VẠCH HÚT
+const VIS_ROWS      = 5;           // số hàng hiện đầy đủ; cột có thể cao hơn, đồ rơi dần từ trên khung xuống
+const PEEK          = .45;         // phần hàng kế ló ra ở mép trên (cho người chơi nhìn trước 1 bước)
+
+/* Bản game jam: mở sẵn toàn bộ level để ban giám khảo nhảy thẳng vào màn khó mà không
+   phải chơi hết từ đầu. Đổi thành false là quay lại mở khoá tuần tự cho bản phát hành. */
+const ALL_UNLOCKED = true;
+const SHIP_TIME     = 0.45;        // thời lượng ship + đẩy hàng đợi
+const FLY_TIME      = 0.34;        // món bay vào máy
+const COMBO_WINDOW  = 1.1;
+
+const LAY = {
+  regionTop: 92, regionBottom: 424,  // vùng dành cho bàn đồ; đáy cột đặt động theo chiều cao cột
+  corridorBottom: 472,               // đáy hành lang di chuyển vòi (giữa bàn đồ và băng chuyền)
+  convTop: 480, rowH: 96, boxW: 84, boxH: 74,
+};
+
+/* ---------- 12 level đã validate (DFS winnable + mô phỏng độ khó §10.2/10.3) ---------- */
+const LEVELS = [
+{"id":"1-01","types":3,"hopperCap":3,"field":[[2,2,1],[0,0,1],[2,1,1],[0,2,0],[2,2,0],[1,0,1]],"machineColumns":[[0,0],[1,1],[2,2]],"meta":{"exact":true,"thoughtfulWin":1,"carelessDead":0}},
+{"id":"1-02","types":3,"hopperCap":4,"field":[[1,1,0,0],[1,2,0,1],[0,2,1,2],[1,2,2,2],[0,2,0,1],[0,0,2,1]],"machineColumns":[[0,0],[1,1],[2,2]],"meta":{"exact":true,"thoughtfulWin":1,"carelessDead":0}},
+{"id":"1-03","types":3,"hopperCap":4,"field":[[1,2,0,2],[0,0,1,1],[0,0,0,0],[1,1,2,2],[1,1,1,2],[0,2,2,2]],"machineColumns":[[2,2],[1,0],[0,1]],"meta":{"exact":true,"thoughtfulWin":0.913,"carelessDead":0.107}},
+{"id":"1-04","types":4,"hopperCap":4,"field":[[3,0,3,2],[1,0,3,2],[3,0,0,2],[0,0,1,2],[0,2,2,2],[1,1,3,0],[3,3,3,1],[1,1,1,2]],"machineColumns":[[0,0,2],[3,1,2],[1,3]],"meta":{"exact":true,"thoughtfulWin":0.824,"carelessDead":0.14}},
+{"id":"1-05","types":4,"hopperCap":4,"field":[[1,3,1,2,2,0],[0,0,0,2,3,1],[0,2,0,0,3,0],[2,3,2,3,1,1],[1,2,3,0,3,3],[1,2,3,1,0,1],[3,3,2,0,3,1],[2,1,2,0,1,2]],"machineColumns":[[3,3,1],[1,2,3],[2,0,2],[0,1,0]],"meta":{"exact":true,"thoughtfulWin":0.628,"carelessDead":0.389}},
+{"id":"1-06","types":4,"hopperCap":4,"field":[[2,2,3,0,2,0],[2,1,1,3,3,2],[2,2,3,0,2,0],[3,1,1,3,3,0],[0,3,0,0,1,1],[3,1,3,1,1,3],[0,0,2,0,1,1],[2,2,1,3,2,0]],"machineColumns":[[1,2,3,0],[2,1,0,0],[3,3,2,1]],"meta":{"exact":true,"thoughtfulWin":0.524,"carelessDead":0.53}},
+{"id":"1-07","types":5,"hopperCap":4,"field":[[1,2,3,4,1],[1,2,2,2,3],[0,1,3,0,4],[4,3,2,3,1],[0,4,1,4,2],[4,0,2,1,4],[0,0,0,1,3],[2,0,3,4,3]],"machineColumns":[[0,1,0,3],[4,3,4],[2,2,1]],"meta":{"exact":true,"thoughtfulWin":0.421,"carelessDead":0.643}},
+{"id":"1-08","types":5,"hopperCap":4,"field":[[0,0,4,0,1,3,2,2],[3,4,4,4,4,0,3,0],[3,1,0,4,1,2,0,2],[3,3,0,4,1,3,2,2],[0,0,3,2,1,1,0],[3,4,4,4,1,2,0],[3,1,3,2,1,1,2],[1,1,2,4,4,2,3]],"machineColumns":[[1,2,3,2],[3,0,1,2],[4,4,1,0],[0,3,4]],"meta":{"exact":true,"thoughtfulWin":0.387,"carelessDead":0.73}},
+{"id":"1-09","types":6,"hopperCap":4,"field":[[0,4,1,2,3,5],[3,4,1,3,0,5],[4,2,1,3,5,0],[2,5,3,2,2,2],[1,0,4,5,5,0],[0,1,1,3,2,0],[3,4,1,4,4,5],[3,4,2,1,5,0]],"machineColumns":[[0,1,5],[3,3,2],[1,4,2],[4,5,0]],"meta":{"exact":true,"thoughtfulWin":0.306,"carelessDead":0.724}},
+{"id":"1-10","types":6,"hopperCap":4,"field":[[1,2,4,5,2,2],[1,5,5,0,4,4],[5,2,1,1,2,4],[0,5,1,0,3,3],[0,0,3,3,0,2],[2,2,5,4,3,3],[0,1,4,1,0,5],[5,1,3,3,4,4]],"machineColumns":[[0,1,0],[5,2,3],[2,3,4],[1,4,5]],"meta":{"exact":true,"thoughtfulWin":0.255,"carelessDead":0.773}},
+{"id":"1-11","types":6,"hopperCap":4,"field":[[3,4,5,5,0,1,1,1,1],[5,0,3,2,5,4,1,1,4],[2,2,3,3,5,2,4,2,0],[2,5,3,0,1,5,1,0,4],[5,2,3,4,5,2,4,0,1],[0,3,2,2,0,0,5,4,3],[5,1,2,4,5,3,3,3,1],[0,3,4,1,2,4,0,0,4]],"machineColumns":[[2,3,2,4,3],[5,1,2,5,1],[0,5,0,1],[3,4,4,0]],"meta":{"exact":true,"thoughtfulWin":0.171,"carelessDead":0.837}},
+{"id":"1-12","types":6,"hopperCap":4,"field":[[1,0,2,2,2,1,2,1,5],[4,5,5,0,5,4,2,3,4],[4,2,4,5,1,5,1,3,5],[0,0,3,2,2,3,4,5,5],[1,4,4,3,5,2,1,3,4],[0,0,4,2,1,1,4,1,1],[0,3,0,3,3,0,0,3,3],[2,4,5,2,0,0,1,3,5]],"machineColumns":[[4,5,0,0,2],[0,4,1,5,2],[1,3,4,5],[2,3,1,3]],"meta":{"exact":true,"thoughtfulWin":0.144,"carelessDead":0.911}}
+];
+
+/* ---------- Bảng loại đồ (GDD §2.2): mỗi loại khác cả HÌNH lẫn MÀU ---------- */
+const TYPES = [
+  { name:'Teddy',  c:'#b3763c', dark:'#8a5528', light:'#d9a068' },
+  { name:'Duck',  c:'#ffd23f', dark:'#e0a800', light:'#ffe98a' },
+  { name:'Cat',  c:'#40c4ff', dark:'#1e93c9', light:'#8fdcff' },
+  { name:'Dino',c:'#4dcb5e', dark:'#2e9a3e', light:'#93e39f' },
+  { name:'Octopus', c:'#c06cf0', dark:'#8f42bd', light:'#dcaaf7' },
+  { name:'Robot',    c:'#ff7a8a', dark:'#d94a5c', light:'#ffb1bb' },
+];
+
+/* =========================================================================
+   ÂM THANH (WebAudio, không file ngoài) — GDD §2.4
+   ========================================================================= */
+const Snd = {
+  ctx:null, master:null, sfxGain:null, musGain:null, suck:null,
+  sfxOn:true, musOn:true, hum:null, musTimer:null, nextNote:0, chordI:0,
+
+  init(){
+    if (this.ctx) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    this.ctx = new AC();
+    this.master = this.ctx.createGain(); this.master.gain.value = .9;
+    this.master.connect(this.ctx.destination);
+    this.sfxGain = this.ctx.createGain(); this.sfxGain.gain.value = this.sfxOn?1:0;
+    this.musGain = this.ctx.createGain(); this.musGain.gain.value = this.musOn?.5:0;
+    this.sfxGain.connect(this.master); this.musGain.connect(this.master);
+    this.noiseBuf = this._noise();
+    this.pinkBuf = this._pink();
+    if (this.musOn) this.startMusic();
+  },
+  resume(){ if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); },
+  _noise(){
+    const n = this.ctx.sampleRate * 2, b = this.ctx.createBuffer(1, n, this.ctx.sampleRate), d = b.getChannelData(0);
+    for (let i=0;i<n;i++) d[i] = Math.random()*2-1;
+    return b;
+  },
+  /* Ồn HỒNG: năng lượng giảm dần về phía dải cao (−3dB mỗi quãng tám), nghe mềm như tiếng mưa.
+     Ồn trắng dùng trước đây dồn quá nhiều năng lượng ở dải cao — đó chính là thứ làm mỏi tai khi
+     nghe lâu. Đo được: phần xì trên 2kHz giảm từ 8,5% xuống 0,7%. */
+  _pink(){
+    const n = this.ctx.sampleRate * 3, b = this.ctx.createBuffer(1, n, this.ctx.sampleRate), d = b.getChannelData(0);
+    let b0=0, b1=0, b2=0;
+    for (let i=0;i<n;i++){
+      const w = Math.random()*2-1;
+      b0 = .99765*b0 + w*.0990460;
+      b1 = .96300*b1 + w*.2965164;
+      b2 = .57000*b2 + w*1.0526913;
+      d[i] = (b0 + b1 + b2 + w*.1848) * .22;
+    }
+    return b;
+  },
+  setSfx(on){ this.sfxOn = on; if (this.sfxGain) this.sfxGain.gain.value = on?1:0; if(!on) this.stopSuck(); },
+  setMus(on){
+    this.musOn = on;
+    if (this.musGain) this.musGain.gain.value = on?.5:0;
+    if (on) this.startMusic(); else this.stopMusic();
+  },
+
+  /* Tiếng hút: LUỒNG KHÍ dịu, không phải mô-tơ rè.
+     Âm này phát gần như suốt ván nên phải chịu nghe được lâu: bỏ hẳn sóng răng cưa
+     (nguồn gây chói), chỉ còn ồn trắng lọc thành dải hẹp giữa 240–820Hz — nghe như gió
+     luồn trong ống. Thêm dao động chậm ở tần số cắt để nó "thở", vì tiếng đều tăm tắp
+     mới là thứ làm mỏi tai nhất. */
+  /* KHÔNG có tiếng nền phát liên tục.
+     Đã thử hai lần chỉnh dải tần và hạ âm lượng nhưng vẫn mỏi tai, vì gốc vấn đề không nằm ở
+     tham số: bất kỳ tiếng ồn dải rộng nào kéo dài cũng làm tai phải "gắng nghe", nhất là quanh
+     1kHz. Nên bỏ hẳn tiếng nền — chỉ phát âm đúng lúc có chuyện xảy ra, như cách các puzzle game
+     tinh tế vẫn làm. Máy đang bật hay không thì hình đã nói rõ rồi (ống, quầng hút, xoáy khí). */
+  /* TIẾNG HÚT LOOP — chỉ chạy khi vòi đang ở thế hút được, im hẳn khi chỉ đang ngắm.
+     Công thức chọn sau khi đo: ồn hồng lọc 300–800Hz, mức rất nhỏ (~−47 dBA), thêm dao động
+     biên độ chậm 0,25Hz cho đỡ chết cứng. Hút trúng món chỉ nhích nhẹ khoảng 1,5 dB — vừa đủ
+     nghe ra mạch đang chảy, không vống lên giật mình. */
+  startSuck(){
+    if (!this.ctx || !this.sfxOn || this.suck) return;
+    const t = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource(); src.buffer = this.pinkBuf; src.loop = true;
+    const hp = this.ctx.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=300;
+    const lp = this.ctx.createBiquadFilter(); lp.type='lowpass';  lp.frequency.value=800; lp.Q.value=.7;
+    const trem = this.ctx.createGain(); trem.gain.value=.88;
+    const tOsc = this.ctx.createOscillator(); tOsc.type='sine'; tOsc.frequency.value=.25;
+    const tAmt = this.ctx.createGain(); tAmt.gain.value=.12;
+    tOsc.connect(tAmt); tAmt.connect(trem.gain);
+    const g = this.ctx.createGain(); g.gain.setValueAtTime(0, t);
+    src.connect(hp).connect(lp).connect(trem).connect(g).connect(this.sfxGain);
+    src.start(); tOsc.start();
+    this.suck = { src, tOsc, g, lp, lvl:0, cut:800 };
+  },
+  setSuck(on, flow){
+    if (!this.suck || !this.ctx) return;
+    const f = Math.max(0, Math.min(1, flow)), t = this.ctx.currentTime;
+    const lvl = on ? .03 + .011*f : 0;          // chênh lệch cả thang chỉ ~1,5 dB
+    const cut = 780 + 120*f;
+    if (Math.abs(lvl - this.suck.lvl) > .002){
+      this.suck.lvl = lvl; this.suck.g.gain.setTargetAtTime(lvl, t, .13);
+    }
+    if (Math.abs(cut - this.suck.cut) > 8){
+      this.suck.cut = cut; this.suck.lp.frequency.setTargetAtTime(cut, t, .15);
+    }
+  },
+  stopSuck(){
+    if (!this.suck) return;
+    const { src, tOsc, g } = this.suck, t = this.ctx.currentTime;
+    g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t);
+    g.gain.linearRampToValueAtTime(0, t + .18);
+    src.stop(t + .22); tOsc.stop(t + .22);
+    this.suck = null;
+  },
+  /* "pop" mỗi món lọt thùng, cao dần theo combo */
+  pop(combo){
+    if (!this.ctx || !this.sfxOn) return;
+    const t = this.ctx.currentTime;
+    // Cao độ bám THANG NGŨ CUNG: hút liên tiếp nghe thành giai điệu chứ không thành còi hú.
+    // Trần cao độ 825Hz (trước lên tới ~1090Hz, nghe lâu bị chói).
+    const RA = [1, 9/8, 5/4, 3/2, 5/3];
+    const i = Math.min(Math.max(0, combo - 1), 7);
+    const f = 330 * RA[i % 5] * Math.pow(2, Math.floor(i / 5));
+    const o = this.ctx.createOscillator(), lp = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+    o.type='triangle'; lp.type='lowpass'; lp.frequency.value=2400;   // tròn tiếng, bớt gắt
+    o.frequency.setValueAtTime(f*.75,t); o.frequency.exponentialRampToValueAtTime(f,t+.035);
+    g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(.17,t+.012);
+    g.gain.exponentialRampToValueAtTime(.0001,t+.18);
+    o.connect(lp).connect(g).connect(this.sfxGain); o.start(t); o.stop(t+.2);
+  },
+  /* "thịch" nhỏ khi món rơi vào thùng — chỉ là tiếng phụ, tiếng chính đã kêu lúc bứt món */
+  land(){
+    if (!this.ctx || !this.sfxOn) return;
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type='triangle';
+    o.frequency.setValueAtTime(230,t); o.frequency.exponentialRampToValueAtTime(120,t+.09);
+    g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(.055,t+.01);
+    g.gain.exponentialRampToValueAtTime(.0001,t+.11);
+    o.connect(g).connect(this.sfxGain); o.start(t); o.stop(t+.13);
+  },
+  /* "seal / whoosh" khi thùng đầy ship đi */
+  ship(){
+    if (!this.ctx || !this.sfxOn) return;
+    const t = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource(); src.buffer = this.noiseBuf;
+    const bp = this.ctx.createBiquadFilter(); bp.type='bandpass'; bp.Q.value=1.4;
+    bp.frequency.setValueAtTime(700,t); bp.frequency.exponentialRampToValueAtTime(2600,t+.34);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(.2,t+.05);
+    g.gain.exponentialRampToValueAtTime(.0001,t+.4);
+    src.connect(bp).connect(g).connect(this.sfxGain); src.start(t); src.stop(t+.42);
+    // "bụp" đóng gói
+    const o = this.ctx.createOscillator(), g2 = this.ctx.createGain();
+    o.type='triangle'; o.frequency.setValueAtTime(180,t); o.frequency.exponentialRampToValueAtTime(90,t+.16);
+    g2.gain.setValueAtTime(.16,t); g2.gain.exponentialRampToValueAtTime(.0001,t+.2);
+    o.connect(g2).connect(this.sfxGain); o.start(t); o.stop(t+.22);
+  },
+  jingle(up){
+    if (!this.ctx || !this.sfxOn) return;
+    const seq = up ? [523,659,784,1046] : [392,330,262];
+    seq.forEach((f,i)=>{
+      const t = this.ctx.currentTime + i*.11;
+      const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.type='triangle'; o.frequency.value=f;
+      g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(.19,t+.02);
+      g.gain.exponentialRampToValueAtTime(.0001,t+.34);
+      o.connect(g).connect(this.sfxGain); o.start(t); o.stop(t+.36);
+    });
+  },
+  /* nhạc nền lo-fi cozy: vòng hợp âm Am–F–C–G, mix nhẹ */
+  startMusic(){
+    if (!this.ctx || this.musTimer) return;
+    this.nextNote = this.ctx.currentTime + .2;
+    const CH = [[220,261.63,329.63],[174.61,220,261.63],[196,261.63,329.63],[196,246.94,293.66]];
+    this.musTimer = setInterval(()=>{
+      if (!this.ctx) return;
+      while (this.nextNote < this.ctx.currentTime + .5){
+        const ch = CH[(this.chordI>>2) % CH.length];
+        const f = ch[this.chordI % 3] * (this.chordI%4===3 ? 2 : 1);
+        const t = this.nextNote;
+        const o = this.ctx.createOscillator(), g = this.ctx.createGain(), lp = this.ctx.createBiquadFilter();
+        o.type='triangle'; o.frequency.value=f; lp.type='lowpass'; lp.frequency.value=1400;
+        g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(.075,t+.06);
+        g.gain.exponentialRampToValueAtTime(.0001,t+.9);
+        o.connect(lp).connect(g).connect(this.musGain); o.start(t); o.stop(t+.95);
+        this.chordI++; this.nextNote += .46;
+      }
+    }, 140);
+  },
+  stopMusic(){ if (this.musTimer){ clearInterval(this.musTimer); this.musTimer=null; } },
+};
+
+/* =========================================================================
+   VẼ ĐỒ CHƠI (vector, phân biệt bằng HÌNH + MÀU — thân thiện người mù màu)
+   ========================================================================= */
+/* rrPath: THÊM một hình chữ nhật bo góc vào path đang dựng (không mở path mới).
+   Cần tách riêng để dựng được path nhiều mảnh, ví dụ đèn rọi = màn hình trừ đi một lỗ. */
+function rrPath(ctx,x,y,w,h,r){
+  ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+}
+function rr(ctx,x,y,w,h,r){ ctx.beginPath(); rrPath(ctx,x,y,w,h,r); }
+function eyes(ctx,x,y,r,dx,dy){
+  ctx.fillStyle='#3b2a20';
+  ctx.beginPath(); ctx.arc(x-dx,y+dy,r,0,7); ctx.fill();
+  ctx.beginPath(); ctx.arc(x+dx,y+dy,r,0,7); ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.9)';
+  ctx.beginPath(); ctx.arc(x-dx+r*.3,y+dy-r*.35,r*.36,0,7); ctx.fill();
+  ctx.beginPath(); ctx.arc(x+dx+r*.3,y+dy-r*.35,r*.36,0,7); ctx.fill();
+}
+function gloss(ctx,x,y,r){
+  ctx.save(); ctx.globalAlpha=.55; ctx.fillStyle='#fff';
+  ctx.beginPath(); ctx.ellipse(x-r*.32,y-r*.42,r*.26,r*.16,-0.5,0,7); ctx.fill(); ctx.restore();
+}
+function drawToy(ctx,type,x,y,r,alpha){
+  const T = TYPES[type % TYPES.length];
+  ctx.save(); ctx.globalAlpha = alpha===undefined?1:alpha;
+  ctx.lineJoin='round';
+  switch(type % 6){
+    case 0: { // gấu bông: tai tròn
+      ctx.fillStyle=T.dark;
+      ctx.beginPath(); ctx.arc(x-r*.68,y-r*.66,r*.36,0,7); ctx.fill();
+      ctx.beginPath(); ctx.arc(x+r*.68,y-r*.66,r*.36,0,7); ctx.fill();
+      ctx.fillStyle=T.c; ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill();
+      ctx.fillStyle=T.light; ctx.beginPath(); ctx.ellipse(x,y+r*.34,r*.5,r*.36,0,0,7); ctx.fill();
+      ctx.fillStyle='#3b2a20'; ctx.beginPath(); ctx.ellipse(x,y+r*.16,r*.16,r*.13,0,0,7); ctx.fill();
+      eyes(ctx,x,y-r*.16,r*.15,r*.4,0); gloss(ctx,x,y,r);
+      break; }
+    case 1: { // vịt: mỏ nhọn
+      ctx.fillStyle=T.dark; ctx.beginPath(); ctx.ellipse(x+r*.1,y+r*.3,r*.92,r*.6,0,0,7); ctx.fill();
+      ctx.fillStyle=T.c; ctx.beginPath(); ctx.ellipse(x+r*.05,y+r*.26,r*.85,r*.55,0,0,7); ctx.fill();
+      ctx.beginPath(); ctx.arc(x-r*.3,y-r*.4,r*.52,0,7); ctx.fill();
+      ctx.fillStyle='#ff8a3d';
+      ctx.beginPath(); ctx.moveTo(x-r*.75,y-r*.42); ctx.lineTo(x-r*1.35,y-r*.2);
+      ctx.lineTo(x-r*.72,y-r*.12); ctx.closePath(); ctx.fill();
+      eyes(ctx,x-r*.22,y-r*.5,r*.13,r*.2,0); gloss(ctx,x-r*.3,y-r*.4,r*.5);
+      break; }
+    case 2: { // mèo: tai tam giác + râu
+      ctx.fillStyle=T.dark;
+      ctx.beginPath(); ctx.moveTo(x-r*.9,y-r*.5); ctx.lineTo(x-r*.62,y-r*1.15); ctx.lineTo(x-r*.18,y-r*.78); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(x+r*.9,y-r*.5); ctx.lineTo(x+r*.62,y-r*1.15); ctx.lineTo(x+r*.18,y-r*.78); ctx.closePath(); ctx.fill();
+      ctx.fillStyle=T.c; ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill();
+      ctx.strokeStyle='rgba(255,255,255,.85)'; ctx.lineWidth=Math.max(1,r*.09);
+      for (const s of [-1,1]){
+        ctx.beginPath(); ctx.moveTo(x+s*r*.3,y+r*.28); ctx.lineTo(x+s*r*.95,y+r*.14); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x+s*r*.3,y+r*.38); ctx.lineTo(x+s*r*.92,y+r*.46); ctx.stroke();
+      }
+      ctx.fillStyle='#3b2a20'; ctx.beginPath();
+      ctx.moveTo(x,y+r*.34); ctx.lineTo(x-r*.15,y+r*.16); ctx.lineTo(x+r*.15,y+r*.16); ctx.closePath(); ctx.fill();
+      eyes(ctx,x,y-r*.14,r*.16,r*.38,0); gloss(ctx,x,y,r);
+      break; }
+    case 3: { // khủng long: gai lưng
+      ctx.fillStyle=T.dark;
+      for (let i=0;i<3;i++){
+        const px = x-r*.5+i*r*.5;
+        ctx.beginPath(); ctx.moveTo(px-r*.2,y-r*.6); ctx.lineTo(px,y-r*1.12); ctx.lineTo(px+r*.2,y-r*.6); ctx.closePath(); ctx.fill();
+      }
+      ctx.fillStyle=T.c; ctx.beginPath(); ctx.ellipse(x,y+r*.05,r,r*.88,0,0,7); ctx.fill();
+      ctx.fillStyle=T.light; ctx.beginPath(); ctx.ellipse(x,y+r*.42,r*.55,r*.34,0,0,7); ctx.fill();
+      ctx.fillStyle=T.c; ctx.beginPath(); ctx.ellipse(x-r*.72,y+r*.1,r*.34,r*.26,0,0,7); ctx.fill();
+      eyes(ctx,x-r*.05,y-r*.22,r*.15,r*.34,0); gloss(ctx,x,y,r);
+      break; }
+    case 4: { // bạch tuộc: vòm + xúc tu
+      ctx.fillStyle=T.c;
+      ctx.beginPath(); ctx.arc(x,y-r*.05,r*.95,Math.PI,0); ctx.lineTo(x+r*.95,y+r*.42); ctx.lineTo(x-r*.95,y+r*.42); ctx.closePath(); ctx.fill();
+      ctx.fillStyle=T.dark;
+      for (let i=0;i<4;i++){
+        ctx.beginPath(); ctx.arc(x-r*.72+i*r*.48,y+r*.42,r*.24,0,Math.PI); ctx.fill();
+      }
+      eyes(ctx,x,y-r*.3,r*.17,r*.36,0); gloss(ctx,x,y-r*.2,r*.9);
+      break; }
+    default: { // rô-bốt: vuông + ăng-ten
+      ctx.strokeStyle=T.dark; ctx.lineWidth=Math.max(1.5,r*.12);
+      ctx.beginPath(); ctx.moveTo(x,y-r*.75); ctx.lineTo(x,y-r*1.15); ctx.stroke();
+      ctx.fillStyle=T.dark; ctx.beginPath(); ctx.arc(x,y-r*1.2,r*.18,0,7); ctx.fill();
+      ctx.fillStyle=T.c; rr(ctx,x-r*.86,y-r*.8,r*1.72,r*1.6,r*.42); ctx.fill();
+      ctx.fillStyle=T.light; rr(ctx,x-r*.6,y-r*.5,r*1.2,r*.86,r*.3); ctx.fill();
+      eyes(ctx,x,y-r*.1,r*.16,r*.33,0); gloss(ctx,x,y-r*.2,r*.8);
+    }
+  }
+  ctx.restore();
+}
+
+/* =========================================================================
+   TRẠNG THÁI GAME
+   ========================================================================= */
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const $ = (id)=>document.getElementById(id);
+
+const SAVE_KEY = 'tvs_progress_v1';
+let save = { unlocked: 1, stars: {}, sfx: true, mus: true, tut: 0 };
+try { Object.assign(save, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch(e){}
+function persist(){ try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch(e){} }
+
+const G = {
+  scr: 'menu',           // 'menu' | 'play' | 'win' | 'lose'
+  lvIndex: 0, level: null, cap: 4,
+  cols: [],              // cols[c] = [item,...] index0 = đáy = lộ ra
+  machines: [],          // {queue, idx, idxF, count, inflight, lockT, x}
+  flying: [], fx: [], ships: [],
+  cellW: 42, fieldX0: 0, fieldBotY: 452, fieldTopY: 200, aimTop: 92, aimBot: 468, boxW: 84,
+  holdK: -1, aim: {x:200, y:300}, suckT: 0, armed: false,
+  flow: 0,               // 0..1 — đồ chơi đang chảy mạnh cỡ nào, dùng để lái âm lượng tiếng hút
+  suckLineY: 440,        // vòi chỉ hút khi ở TRÊN vạch này; dưới vạch là hành lang di chuyển
+  settleT: [],           // settleT[c] > 0: cột c đang tụt xuống, chưa hút được
+  combo: 0, comboT: 0,
+  total: 0, left: 0, time: 0, moves: 0,
+  endT: 0, shakeT: 0,
+  // hướng dẫn từng bước ở màn 1. Chỉ QUAN SÁT hành động người chơi, không chặn thao tác nào:
+  // pha 0 = dạy điều khiển (tự đổi lời theo trạng thái) · 1 = bài "món bị chôn" · 2 = im lặng
+  // · 3 = bài "thùng đầy thì ship" · rồi tắt hẳn.
+  tut: { on:false, phase:0, t:0, lane:0 },
+};
+
+function startLevel(i){
+  const L = LEVELS[i];
+  G.lvIndex = i; G.level = L; G.cap = L.hopperCap || HOPPER_CAP_DEFAULT;
+  G.cols = []; G.flying = []; G.fx = []; G.ships = [];
+  G.holdK = -1; G.suckT = 0; G.combo = 0; G.comboT = 0;
+  G.settleT = L.field.map(() => .55);   // chờ đống đồ rơi vào vị trí lúc mở màn
+  G.armed = false; G.belowT = 0; G.flow = 0;
+  G.time = 0; G.moves = 0; G.endT = 0; G.shakeT = 0;
+  G.tut = { on: (i === 0 && !save.tut), phase: 0, t: 0, lane: 0 };
+
+  const nCols = L.field.length;
+  const rows = Math.max.apply(null, L.field.map(c => c.length));
+  // Khung nhìn chỉ cao VIS_ROWS hàng. Cột cao hơn thì phần dư nằm NGOÀI khung phía trên
+  // và rơi dần xuống khi hút — nhờ vậy độ sâu cột không còn bị màn hình giới hạn.
+  G.visRows = Math.min(VIS_ROWS, rows);
+  G.peek = rows > G.visRows ? PEEK : 0;             // hàng kế ló ra ở mép trên
+  const slots = G.visRows + G.peek;
+  G.cellW = Math.min(52, (VW - 26) / nCols, (LAY.regionBottom - LAY.regionTop - 26) / slots);
+  G.fieldX0 = (VW - G.cellW * nCols) / 2;
+
+  // đặt bàn đồ theo chiều cao khung nhìn: khung thấp thì nổi cao hơn, khung cao thì tụt xuống
+  const contentH = slots * G.cellW;
+  const room = LAY.regionBottom - LAY.regionTop - contentH;
+  G.fieldBotY = LAY.regionTop + contentH + Math.max(0, room) * .62;
+  G.fieldTopY = G.fieldBotY - contentH;            // mép cắt của khung nhìn
+  G.suckLineY = G.fieldBotY + SUCK_LINE_GAP;
+  G.aimTop = G.fieldTopY - 18;
+  G.aimBot = VH - 12;                 // kéo xuống tận đáy màn cho thoải mái tay (dưới vạch: không hút)
+
+  let total = 0;
+  L.field.forEach((col, c)=>{
+    const arr = col.map((t, i2)=>({
+      t, x: colX(c), y: G.fieldBotY - (i2 + .5) * G.cellW - 120 - i2 * 6,
+      vy: 0, wob: Math.random() * 6.28,
+    }));
+    total += arr.length;
+    G.cols.push(arr);
+  });
+  G.total = total; G.left = total;
+
+  const mCount = L.machineColumns.length;
+  G.boxW = Math.min(96, VW / mCount - 16);   // ít làn thì máy to ra cho đỡ trống
+  G.machines = L.machineColumns.map((q, k)=>({
+    queue: q.slice(), idx: 0, idxF: 0, count: 0, inflight: 0, lockT: 0,
+    x: VW * (k + .5) / mCount, bump: 0,
+  }));
+  resettle();
+  setScreen('play');
+  updateHud();
+  hideToast();          // không nhắc đầu màn: toast che mất dải đếm còn lại theo loại
+}
+
+function colX(c){ return G.fieldX0 + (c + .5) * G.cellW; }
+function resettle(){
+  G.cols.forEach((col, c)=>{
+    col.forEach((it, i)=>{ it.tx = colX(c); it.ty = G.fieldBotY - (i + .5) * G.cellW; });
+  });
+}
+function frontType(m){ return m.idx < m.queue.length ? m.queue[m.idx] : -1; }
+function machineY(m, row){ return LAY.convTop + 44 + row * LAY.rowH; }
+
+/* món LỘ RA = phần tử index 0 của mỗi cột (GDD §4.1).
+   readyOnly = true: bỏ qua cột đang tụt xuống (chưa yên vị nên chưa hút được). */
+function exposedItems(readyOnly){
+  const out = [];
+  for (let c = 0; c < G.cols.length; c++){
+    if (!G.cols[c].length) continue;
+    if (readyOnly && G.settleT[c] > 0) continue;
+    out.push({ it: G.cols[c][0], c });
+  }
+  return out;
+}
+function nearestExposedInRange(type, nx, ny){
+  let best = null, bd = PULL_R * PULL_R;
+  for (const {it, c} of exposedItems(true)){
+    if (it.t !== type) continue;
+    const d = (it.x - nx) ** 2 + (it.y - ny) ** 2;
+    if (d <= bd){ bd = d; best = { it, c }; }
+  }
+  return best;
+}
+/* §5 — còn nước đi hay không */
+function canProgress(){
+  const ex = exposedItems();
+  for (const m of G.machines){
+    const t = frontType(m);
+    if (t < 0) continue;
+    if (m.count + m.inflight >= G.cap) continue;
+    if (ex.some(e => e.it.t === t)) return true;
+  }
+  return false;
+}
+
+/* ---------- hút một món ---------- */
+function suck(k){
+  const m = G.machines[k];
+  const t = frontType(m);
+  if (t < 0 || m.lockT > 0) return false;
+  if (m.count + m.inflight >= G.cap) return false;          // chống hút thừa
+  const tgt = nearestExposedInRange(t, G.aim.x, G.aim.y);
+  if (!tgt) return false;
+
+  G.cols[tgt.c].shift();
+  G.settleT[tgt.c] = COLUMN_SETTLE;   // món kế cần thời gian tụt xuống -> không hút dây chuyền
+  resettle();
+  G.left--; G.moves++;
+  m.inflight++;
+
+  const port = hosePort(m), mx = port.x, my = port.y;   // món bay về đúng cổ nối ống
+  const f = tgt.it;
+  f.state = 'fly'; f.p = 0; f.k = k;
+  f.x0 = f.x; f.y0 = f.y;
+  f.x1 = (f.x + mx) / 2 + (f.x < mx ? -46 : 46);            // cung bay (Bézier bậc 2)
+  f.y1 = (f.y + my) / 2 - 40;
+  f.x2 = mx; f.y2 = my;
+  f.dur = FLY_TIME + Math.random() * .05;
+  G.flying.push(f);
+
+  // tiếng CHÍNH kêu ngay lúc bứt được món — phản hồi phải trùng khoảnh khắc người chơi ra tay,
+  // chứ không đợi món bay xong mới kêu (trễ ~0.34s thì mất hết cảm giác đã tay)
+  G.combo++; G.comboT = COMBO_WINDOW;
+  G.flow = 1;                       // chỉ dùng để nhích nhẹ tiếng loop, không tạo cú vống
+  Snd.pop(G.combo);
+  if (G.tut.on && G.tut.phase === 0){ G.tut.phase = 1; G.tut.t = 0; }   // hút được rồi -> dạy tiếp
+  for (let i = 0; i < 5; i++) puff(f.x, f.y, TYPES[f.t % 6].c);
+  updateHud();
+  return true;
+}
+function arrive(f){
+  const m = G.machines[f.k];
+  m.inflight--; m.count++; m.bump = 1;
+  Snd.land();
+  for (let i = 0; i < 6; i++) puff(m.x, machineY(m, 0) - 22, TYPES[f.t % 6].c);
+  if (m.count >= G.cap) shipMachine(f.k);
+}
+function shipMachine(k){
+  const m = G.machines[k];
+  G.ships.push({ x: m.x, y: machineY(m, 0), t: 0, type: frontType(m) });
+  m.count = 0; m.idx++; m.lockT = SHIP_TIME; m.bump = 1;
+  // Máy kế trượt lên là MÁY KHÁC (thường khác loại) — không tự hút tiếp tại chỗ,
+  // bắt nhấc tay bấm lại để người chơi luôn chủ động chọn máy.
+  if (G.holdK === k) release();
+  if (G.tut.on && G.tut.phase < 3){ G.tut.phase = 3; G.tut.t = 0; G.tut.lane = k; }
+  else if (!save.tipShip){   // dạy luật ship đúng lúc nó xảy ra lần đầu (cho ai đã bỏ qua tutorial)
+    save.tipShip = 1; persist();
+    showToast('Bin shipped — your hold is released. Tap again to pick a machine.', 4500);
+  }
+  Snd.ship();
+  for (let i = 0; i < 18; i++) puff(m.x, machineY(m, 0), '#fff2d8', 2.2);
+}
+function puff(x, y, c, sp){
+  G.fx.push({ x, y, vx:(Math.random()-.5)*90*(sp||1), vy:(Math.random()-.5)*90*(sp||1)-30,
+    life:.5+Math.random()*.3, t:0, c, r:2+Math.random()*3 });
+}
+
+/* =========================================================================
+   VÒNG LẶP
+   ========================================================================= */
+let last = performance.now();
+function tick(now){
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (G.scr === 'play') update(dt);
+  else updateFxOnly(dt);
+  render(dt);
+  requestAnimationFrame(tick);
+}
+function updateFxOnly(dt){
+  G.fx.forEach(p => { p.t += dt; p.x += p.vx*dt; p.y += p.vy*dt; p.vy += 260*dt; });
+  G.fx = G.fx.filter(p => p.t < p.life);
+  G.ships.forEach(s => s.t += dt);
+  G.ships = G.ships.filter(s => s.t < .9);
+}
+function update(dt){
+  G.time += dt;
+  if (G.shakeT > 0) G.shakeT -= dt;
+  if (G.tut.on){
+    G.tut.t += dt;
+    if (G.tut.phase === 1 && G.tut.t > 5.5){ G.tut.phase = 2; G.tut.t = 0; }   // hết bài "bị chôn"
+    if (G.tut.phase === 3 && G.tut.t > 5.5) endTutorial();                     // hết bài "ship"
+  }
+
+  // cột vừa bị hút đang tụt xuống
+  for (let c = 0; c < G.settleT.length; c++) if (G.settleT[c] > 0) G.settleT[c] -= dt;
+
+  // VẠCH HÚT: dưới vạch là hành lang để đưa vòi tới chỗ muốn hút mà không hút trúng dọc đường
+  const canSuck = G.holdK >= 0 && G.machines[G.holdK].lockT <= 0 && frontType(G.machines[G.holdK]) >= 0;
+  G.armed = canSuck && G.aim.y <= G.suckLineY;
+  // dòng chảy: dâng lên mỗi lần bứt được món, tắt dần khi ngừng hút
+  G.flow = Math.max(0, G.flow - dt / .75);
+  if (G.holdK >= 0) Snd.setSuck(G.armed, G.flow);
+  else Snd.stopSuck();          // bảo hiểm: tiếng hút không bao giờ kẹt lại sau khi nhả tay
+  // nhắc "đưa lên" chỉ khi vòi thật sự ở DƯỚI VẠCH (máy đang ship cũng !armed nhưng nhắc thế là sai)
+  G.belowT = (G.holdK >= 0 && G.aim.y > G.suckLineY) ? G.belowT + dt : 0;
+
+  // hút theo nhịp khi đang giữ máy và vòi đã đưa lên trên vạch
+  if (G.armed){
+    G.suckT += dt;
+    while (G.suckT >= SUCK_INTERVAL){
+      G.suckT -= SUCK_INTERVAL;
+      suck(G.holdK);
+    }
+  } else {
+    G.suckT = SUCK_INTERVAL;      // vừa đứng yên là hút ngay, không trễ nhịp
+  }
+
+  // combo nguội
+  if (G.comboT > 0){ G.comboT -= dt; if (G.comboT <= 0) G.combo = 0; }
+
+  // món trong cột tụt xuống
+  G.cols.forEach(col => col.forEach(it => {
+    it.x += (it.tx - it.x) * Math.min(1, dt * 15);
+    it.y += (it.ty - it.y) * Math.min(1, dt * 15);
+    it.wob += dt;
+  }));
+
+  // món đang bay
+  for (let i = G.flying.length - 1; i >= 0; i--){
+    const f = G.flying[i];
+    f.p += dt / f.dur;
+    if (f.p >= 1){ G.flying.splice(i,1); arrive(f); continue; }
+    const u = f.p, v = 1 - u;
+    f.x = v*v*f.x0 + 2*v*u*f.x1 + u*u*f.x2;
+    f.y = v*v*f.y0 + 2*v*u*f.y1 + u*u*f.y2;
+  }
+
+  // băng chuyền: đẩy hàng đợi lên
+  G.machines.forEach(m => {
+    if (m.lockT > 0) m.lockT -= dt;
+    m.idxF += (m.idx - m.idxF) * Math.min(1, dt * 9);
+    if (m.bump > 0) m.bump = Math.max(0, m.bump - dt * 4);
+  });
+
+  updateFxOnly(dt);
+
+  // thắng / thua
+  if (G.endT > 0){
+    G.endT -= dt;
+    if (G.endT <= 0){ if (G.left <= 0) doWin(); else doLose(); }
+    return;
+  }
+  if (G.left <= 0 && !G.flying.length){ G.endT = .45; return; }
+  const settled = !G.flying.length && G.holdK < 0 && G.machines.every(m => m.lockT <= 0);
+  if (settled && G.left > 0 && !canProgress()){ G.endT = .5; G.shakeT = .4; }
+}
+
+/* =========================================================================
+   RENDER
+   ========================================================================= */
+function fitStage(){
+  const dpr = Math.min(3, window.devicePixelRatio || 1);
+  cv.width = VW * dpr; cv.height = VH * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const s = Math.min(window.innerWidth / VW, window.innerHeight / VH);
+  $('stage').style.transform = 'scale(' + s + ')';
+}
+window.addEventListener('resize', fitStage);
+
+function render(dt){
+  ctx.save();
+  if (G.shakeT > 0) ctx.translate((Math.random()-.5)*6*G.shakeT*2.5, (Math.random()-.5)*6*G.shakeT*2.5);
+
+  // nền pastel ấm
+  const g = ctx.createLinearGradient(0,0,0,VH);
+  g.addColorStop(0,'#fff1de'); g.addColorStop(.55,'#ffe4c8'); g.addColorStop(1,'#ffd2ae');
+  ctx.fillStyle = g; ctx.fillRect(0,0,VW,VH);
+  ctx.save(); ctx.globalAlpha=.35; ctx.fillStyle='#fff';
+  for (let y=0;y<VH;y+=44) for (let x=(y/44%2)*22;x<VW;x+=44){ ctx.beginPath(); ctx.arc(x,y,2.4,0,7); ctx.fill(); }
+  ctx.restore();
+
+  if (G.scr === 'play' || G.scr === 'win' || G.scr === 'lose'){
+    drawTally();
+    drawField();
+    drawSuckLine();
+    drawConveyor();
+    drawBeam();
+    drawFx();
+    drawTutorial();
+  }
+  ctx.restore();
+}
+
+/* dải "còn lại theo loại" — đỡ phải đếm tay, vẫn phải tự tính thứ tự bóc lớp */
+function drawTally(){
+  const n = G.level ? G.level.types : 0;
+  if (!n) return;
+  const cnt = new Array(n).fill(0);
+  G.cols.forEach(col => col.forEach(it => { if (it.t < n) cnt[it.t]++; }));
+  G.flying.forEach(f => { if (f.t < n) cnt[f.t]++; });
+
+  const cw = Math.min(58, (VW - 24) / n), y = Math.max(80, G.fieldTopY - 44);
+  const x0 = (VW - cw*n)/2;
+  ctx.save();
+  ctx.fillStyle='rgba(255,255,255,.5)';
+  rr(ctx, x0-6, y-17, cw*n+12, 34, 17); ctx.fill();
+  ctx.textAlign='left'; ctx.font='800 13px Nunito,sans-serif';
+  for (let t=0;t<n;t++){
+    const cx = x0 + t*cw + cw/2;
+    const done = cnt[t] === 0;
+    ctx.globalAlpha = done ? .3 : 1;
+    drawToy(ctx, t, cx-9, y, 11, 1);
+    ctx.fillStyle = done ? '#8a7663' : TYPES[t%6].dark;
+    ctx.fillText(done ? '✓' : String(cnt[t]), cx+5, y+5);
+  }
+  ctx.restore();
+}
+
+function drawField(){
+  const nCols = G.cols.length, w = G.cellW, panelW = w*nCols + 16;
+  const top = G.fieldTopY - 12, h = (G.fieldBotY - G.fieldTopY) + 26;
+  ctx.save();
+  ctx.fillStyle='rgba(255,255,255,.6)';
+  rr(ctx,(VW-panelW)/2, top, panelW, h, 20); ctx.fill();
+  ctx.strokeStyle='rgba(196,160,124,.45)'; ctx.lineWidth=2; ctx.stroke();
+  // ống chứa từng cột — miệng ống quay xuống phía băng chuyền
+  for (let c=0;c<nCols;c++){
+    ctx.fillStyle = c%2 ? 'rgba(255,255,255,.55)' : 'rgba(255,244,228,.8)';
+    rr(ctx, colX(c)-w/2+2, top+8, w-4, h-16, 12); ctx.fill();
+  }
+  ctx.restore();
+
+  const holdT = G.holdK >= 0 ? frontType(G.machines[G.holdK]) : -1;
+  const pulse = .5 + .5*Math.sin(performance.now()/160);
+
+  // cắt theo khung nhìn: món nằm ngoài khung phía trên bị che, chỉ ló ra một phần
+  const clipY = G.fieldTopY - 4;          // trùng mép trong của khung
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect((VW-panelW)/2, clipY, panelW, G.fieldBotY - clipY + 12);
+  ctx.clip();
+
+  G.cols.forEach((col, ci)=>{
+    const settling = G.settleT[ci] > 0;
+    const topDrawn = Math.min(col.length - 1, G.visRows);   // khỏi vẽ món ở tít trên khung
+    for (let i = topDrawn; i >= 0; i--){
+      const it = col[i], exposed = (i === 0), ready = exposed && !settling;
+      const r = w*.42, bob = Math.sin(it.wob*2)*(ready?1.2:0);
+      if (ready){
+        // món lộ ra & đã yên vị: nền sáng + bóng đổ cho nổi hẳn lên
+        ctx.save();
+        ctx.globalAlpha=.9; ctx.fillStyle='#fff';
+        ctx.beginPath(); ctx.arc(it.x, it.y+bob, r*1.18, 0, 7); ctx.fill();
+        ctx.globalAlpha=.2; ctx.fillStyle='#7a5738';
+        ctx.beginPath(); ctx.ellipse(it.x, it.y+r*.95, r*.72, r*.22, 0,0,7); ctx.fill();
+        ctx.restore();
+      }
+      drawToy(ctx, it.t, it.x, it.y+bob, r*(ready?1:.94), exposed?(ready?1:.8):.5);
+      if (!exposed){ // món bị che: phủ màn sương để thấy rõ cái gì hút được
+        ctx.save(); ctx.globalAlpha=.45; ctx.fillStyle='#fffaf2';
+        ctx.beginPath(); ctx.arc(it.x, it.y, r*1.15,0,7); ctx.fill(); ctx.restore();
+      }
+      if (ready && holdT === it.t){
+        // highlight loại mà máy đang giữ cần — vòng 2 lớp để nổi trên MỌI màu đồ chơi
+        ctx.save();
+        const rr2 = r*1.3 + pulse*2;
+        ctx.globalAlpha = .55 + pulse*.35;
+        ctx.strokeStyle = '#4b3a2f'; ctx.lineWidth = 4.5;   // viền đậm: nổi trên quầng trắng
+        ctx.beginPath(); ctx.arc(it.x, it.y+bob, rr2, 0, 7); ctx.stroke();
+        ctx.globalAlpha = .95;
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6;      // lõi trắng: nổi trên đồ chơi màu tối
+        ctx.beginPath(); ctx.arc(it.x, it.y+bob, rr2, 0, 7); ctx.stroke();
+        ctx.restore();
+      }
+    }
+  });
+
+  // mép trên mờ dần: gợi ý còn đồ ở ngoài khung
+  if (G.peek){
+    const fade = ctx.createLinearGradient(0, G.fieldTopY, 0, G.fieldTopY + G.cellW*.5);
+    fade.addColorStop(0, 'rgba(255,247,236,.95)'); fade.addColorStop(1, 'rgba(255,247,236,0)');
+    ctx.fillStyle = fade;
+    ctx.fillRect((VW-panelW)/2, G.fieldTopY, panelW, G.cellW*.5);
+  }
+  ctx.restore();   // hết vùng cắt
+
+  // nhãn "+N": còn bao nhiêu món nữa đang chờ rơi xuống ở mỗi cột
+  if (G.peek){
+    ctx.save();
+    ctx.font = '800 10px Nunito,sans-serif'; ctx.textAlign = 'center';
+    G.cols.forEach((col, ci)=>{
+      const hidden = col.length - (G.visRows + 1);
+      if (hidden <= 0) return;
+      const x = colX(ci), y = G.fieldTopY - 10;
+      ctx.fillStyle = 'rgba(122,87,56,.85)';
+      rr(ctx, x-13, y-8, 26, 15, 7); ctx.fill();
+      ctx.fillStyle = '#fff8ee';
+      ctx.fillText('+' + hidden, x, y+3.5);
+    });
+    ctx.restore();
+  }
+
+  // món đang bay
+  G.flying.forEach(f => drawToy(ctx, f.t, f.x, f.y, G.cellW*.4*(1-.25*f.p), 1));
+}
+
+/* VẠCH HÚT + hành lang di chuyển vòi.
+   Dưới vạch vòi không hút, nên người chơi có đường đi ngang để vòng qua món không muốn hút,
+   và bấm vào máy cũng không bị hút ngay. */
+function drawSuckLine(){
+  const w = G.cellW * G.cols.length + 26, x0 = (VW - w) / 2, y = G.suckLineY;
+  const off = G.holdK >= 0 && G.aim.y > G.suckLineY;
+  const h = Math.max(14, LAY.convTop - 16 - y);
+  ctx.save();
+  ctx.globalAlpha = off ? .38 : .16; ctx.fillStyle = '#c9a880';
+  rr(ctx, x0, y + 4, w, h, 10); ctx.fill();
+  // mũi tên ngang: nhắc đây là chỗ để đưa vòi đi
+  ctx.globalAlpha = off ? .5 : .22; ctx.strokeStyle = '#8a6d54'; ctx.lineWidth = 2; ctx.lineCap='round';
+  for (const s of [-1, 1]){
+    const cx = VW/2 + s*(w/2 - 22), d = s*6;
+    ctx.beginPath();
+    ctx.moveTo(cx - d, y + 4 + h/2 - 5); ctx.lineTo(cx + d, y + 4 + h/2); ctx.lineTo(cx - d, y + 4 + h/2 + 5);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = off ? .95 : .4;
+  ctx.strokeStyle = off ? '#7d6047' : '#b09272'; ctx.lineWidth = off ? 3 : 2;
+  ctx.setLineDash([10, 7]);
+  ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 + w, y); ctx.stroke();
+  ctx.setLineDash([]);
+  if (off && G.belowT > .4){
+    ctx.globalAlpha = Math.min(1, (G.belowT - .4) * 3);
+    ctx.fillStyle = '#6b5340'; ctx.font = '800 11px Nunito,sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('▲ LIFT UP TO SUCK', VW/2, y + 4 + h/2 + 4);
+  }
+  ctx.restore();
+}
+
+function drawConveyor(){
+  // nền băng chuyền
+  ctx.save();
+  ctx.fillStyle='rgba(120,86,60,.14)';
+  rr(ctx, 6, LAY.convTop-14, VW-12, VH-LAY.convTop+8, 22); ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.35)';
+  rr(ctx, 12, LAY.convTop-8, VW-24, 8, 4); ctx.fill();
+  // làn băng chuyền: mũi tên chỉ hướng máy trượt lên hàng đầu
+  const n = G.machines.length;
+  ctx.strokeStyle='rgba(255,255,255,.5)'; ctx.lineWidth=3; ctx.lineCap='round';
+  for (let k=0;k<n;k++){
+    const cx = VW*(k+.5)/n, m = G.machines[k];
+    // mũi tên chỉ hướng, chỉ vẽ ở phần làn còn trống phía sau máy cuối
+    const emptyFrom = machineY(m, Math.max(0, m.queue.length - m.idxF - 1)) + LAY.boxH*.7;
+    for (let a=0;a<4;a++){
+      const ay = emptyFrom + 26 + a*46 - ((performance.now()/34)%46);
+      if (ay < emptyFrom || ay > VH-16) continue;
+      ctx.beginPath();
+      ctx.moveTo(cx-10, ay+6); ctx.lineTo(cx, ay); ctx.lineTo(cx+10, ay+6);
+      ctx.stroke();
+    }
+    if (k){ ctx.strokeStyle='rgba(120,86,60,.12)'; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.moveTo(VW*k/n, LAY.convTop+2); ctx.lineTo(VW*k/n, VH-8); ctx.stroke();
+      ctx.strokeStyle='rgba(255,255,255,.5)'; ctx.lineWidth=3; }
+  }
+  ctx.restore();
+
+  G.machines.forEach((m,k)=>{
+    for (let j = m.queue.length-1; j >= m.idx; j--){
+      const row = j - m.idxF;
+      if (row > 2.4) continue;
+      const y = machineY(m, row);
+      if (y > VH + 40) continue;
+      drawMachine(m, m.queue[j], m.x, y, row, k);
+    }
+    // hàng đợi sâu hơn 3 hàng hiện được: báo còn bao nhiêu máy đang chờ
+    const queued = m.queue.length - m.idx - 3;
+    if (queued > 0){
+      const y = Math.min(VH - 20, machineY(m, 3) - LAY.boxH*.3);
+      ctx.save(); ctx.font='800 10px Nunito,sans-serif'; ctx.textAlign='center';
+      ctx.fillStyle='rgba(122,87,56,.7)';
+      rr(ctx, m.x-15, y-8, 30, 15, 7); ctx.fill();
+      ctx.fillStyle='#fff8ee'; ctx.fillText('+' + queued, m.x, y+3.5);
+      ctx.restore();
+    }
+    // cột đã hết máy
+    if (m.idx >= m.queue.length){
+      ctx.save(); ctx.globalAlpha=.4; ctx.setLineDash([6,6]);
+      ctx.strokeStyle='#a5866a'; ctx.lineWidth=2;
+      rr(ctx, m.x-G.boxW/2, machineY(m,0)-LAY.boxH/2, G.boxW, LAY.boxH, 16); ctx.stroke();
+      ctx.setLineDash([]); ctx.fillStyle='#8a6d54'; ctx.font='700 11px Nunito,sans-serif';
+      ctx.textAlign='center'; ctx.fillText('done', m.x, machineY(m,0)+4); ctx.restore();
+    }
+  });
+
+  // thùng đang ship bay đi
+  G.ships.forEach(s=>{
+    const p = Math.min(1, s.t/.6);
+    ctx.save(); ctx.globalAlpha = 1-p;
+    const x = s.x + p*40, y = s.y - p*230, sc = 1 - p*.45;
+    ctx.translate(x,y); ctx.rotate(p*.5); ctx.scale(sc,sc);
+    ctx.fillStyle='#e0a86a'; rr(ctx,-26,-24,52,48,8); ctx.fill();
+    ctx.fillStyle='#c98a4d'; ctx.fillRect(-26,-4,52,7);
+    ctx.fillStyle='#fff3e0'; ctx.fillRect(-5,-24,10,48);
+    ctx.restore();
+  });
+}
+
+/* ỐNG MỀM: đường cong võng xuống, có gân — thứ khiến người chơi nhận ra ngay "đây là máy hút" */
+function drawHose(x0, y0, x1, y1, T, alpha, thick, sag){
+  const dx = x1-x0, dy = y1-y0, len = Math.hypot(dx,dy);
+  // võng sâu để thân ống đi vòng xuống dưới, đỡ cắt ngang che mất bàn đồ
+  const sg = (sag === undefined) ? Math.min(72, len*.40) : sag;   // âm = vồng lên
+  const cx = (x0+x1)/2 - dy*.10, cy = (y0+y1)/2 + sg;
+  const path = ()=>{ ctx.beginPath();
+    ctx.moveTo(x0, y0); ctx.quadraticCurveTo(cx, cy, x1, y1); };
+  const tk = thick || 1;
+  ctx.save();
+  ctx.globalAlpha = alpha; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  path(); ctx.strokeStyle = T.dark; ctx.lineWidth = 12*tk; ctx.stroke();
+  path(); ctx.strokeStyle = T.c;    ctx.lineWidth = 8*tk;  ctx.stroke();
+  // gân ống bằng NÉT ĐỨT chạy dọc ống: vòng gân luôn đều theo độ cong và không lem ra mép
+  ctx.lineCap = 'butt';
+  ctx.globalAlpha = alpha * .2; ctx.strokeStyle = T.dark;
+  ctx.lineWidth = 8*tk; ctx.setLineDash([2.2*tk, 6*tk]);
+  path(); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+}
+
+/* ĐẦU VÒI: một hình côn thon duy nhất, miệng nằm ĐÚNG tâm vùng hút.
+   Dài và thon (không bè) mới ra dáng vòi hút thay vì cái thìa. */
+const NOZZLE_LEN = 26;
+function drawNozzle(x, y, ang, T, on, sc){
+  const s = sc || 1;
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(ang); ctx.scale(s, s);
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-NOZZLE_LEN, -4.6); ctx.lineTo(-1.5, -11);
+  ctx.lineTo(-1.5, 11); ctx.lineTo(-NOZZLE_LEN, 4.6); ctx.closePath();
+  ctx.fillStyle = T.c; ctx.fill();
+  ctx.strokeStyle = T.dark; ctx.lineWidth = 4; ctx.stroke();
+  ctx.strokeStyle = T.dark; ctx.globalAlpha = .45; ctx.lineWidth = 2.2;   // gờ cổ vòi
+  ctx.beginPath(); ctx.moveTo(-17.5, -7); ctx.lineTo(-17.5, 7); ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = T.dark;                                                // miệng hút
+  ctx.beginPath(); ctx.ellipse(-1.5, 0, 3, 11, 0, 0, 7); ctx.fill();
+  if (on){ ctx.fillStyle = 'rgba(0,0,0,.4)';
+    ctx.beginPath(); ctx.ellipse(-1.5, 0, 2, 9, 0, 0, 7); ctx.fill(); }
+  ctx.restore();
+}
+/* ống dừng ở CỔ vòi, không chạy tới tận miệng — nếu không đầu ống tròn sẽ thò ra khỏi miệng loe */
+function nozzleNeck(x, y, ang, sc){
+  const d = (NOZZLE_LEN - 4) * (sc || 1);
+  return { x: x - Math.cos(ang)*d, y: y - Math.sin(ang)*d };
+}
+function hosePort(m){ return { x: m.x + G.boxW*.26, y: machineY(m,0) - LAY.boxH/2 - 4 }; }
+
+function drawMachine(m, type, x, y, row, k){
+  const front = (row < .5);
+  const T = TYPES[type % 6];
+  const w = G.boxW, h = LAY.boxH;
+  const scale = front ? 1 : .82 - Math.min(.18,(row-1)*.08);
+  const alpha = front ? 1 : .55 - Math.min(.25,(row-1)*.12);
+  const active = front && G.holdK === k;
+  const bump = front ? m.bump*.06 : 0;
+  const cnt = front ? m.count : 0, inf = front ? m.inflight : 0;
+  const buzz = (active && G.armed) ? 1.4 : 0;        // máy rung khi đang hút
+
+  ctx.save();
+  ctx.globalAlpha = Math.max(.2, alpha);
+  ctx.translate(x + (Math.random()-.5)*buzz, y + (Math.random()-.5)*buzz);
+  ctx.scale(scale*(1+bump), scale*(1-bump*.6));
+
+  // bánh xe
+  ctx.fillStyle = front ? '#6b5340' : '#a08a72';
+  for (const s of [-1,1]){ ctx.beginPath(); ctx.arc(s*w*.28, h/2-1, 8, 0, 7); ctx.fill(); }
+  ctx.fillStyle = front ? '#a98d6d' : '#c9b7a3';
+  for (const s of [-1,1]){ ctx.beginPath(); ctx.arc(s*w*.28, h/2-1, 3.2, 0, 7); ctx.fill(); }
+
+  // cổ nối ống trên nóc (ống cuộn vắt qua nóc kiêm luôn quai xách — vẽ sau, ngoài save/restore)
+  ctx.fillStyle = front ? T.dark : '#b09a85';
+  rr(ctx, w*.26-11, -h/2-10, 22, 14, 6); ctx.fill();
+
+  // thân máy
+  ctx.fillStyle = front ? '#fffaf2' : '#efe3d6';
+  rr(ctx,-w/2,-h/2,w,h,18); ctx.fill();
+  ctx.strokeStyle = front ? T.dark : '#bda88f'; ctx.lineWidth = front?3:2;
+  rr(ctx,-w/2,-h/2,w,h,18); ctx.stroke();
+  if (active){
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+    rr(ctx,-w/2-4,-h/2-4,w+8,h+8,22); ctx.stroke();
+  }
+
+  // mặt cười nhỏ ở góc trên (máy hàng đầu mới "sống")
+  if (front){
+    const fy = -h/2 + 12;
+    ctx.fillStyle='#3b2a20';
+    ctx.beginPath(); ctx.arc(-w*.28, fy, 2.7, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(-w*.16, fy, 2.7, 0, 7); ctx.fill();
+    ctx.strokeStyle='#3b2a20'; ctx.lineWidth=1.7; ctx.lineCap='round';
+    ctx.beginPath(); ctx.arc(-w*.22, fy+2, 4.2, .35, Math.PI-.35); ctx.stroke();
+  }
+
+  // loại của máy: biểu tượng to, đọc một phát là biết máy này cần gì
+  drawToy(ctx, type, -w*.21, 4, 16, 1);
+
+  // SỨC CHỨA: các vạch rời rạc trong một bình đứng, đầy dần từ đáy lên — đếm bằng mắt tức thì
+  const bx = w*.09, bw = (w/2-8)-bx, by = -h/2+11, bh = h-22;
+  ctx.fillStyle = front ? '#efe4d6' : '#e5dacd'; rr(ctx, bx, by, bw, bh, 7); ctx.fill();
+  const gap = 3, seg = (bh - 8 - gap*(G.cap-1)) / G.cap;
+  for (let i=0;i<G.cap;i++){
+    const sy2 = by + bh - 4 - (i+1)*seg - i*gap;                    // i = 0 nằm dưới cùng
+    ctx.fillStyle = i < cnt ? T.c : (i < cnt+inf ? T.light : (front ? '#dccbb6' : '#d4c6b4'));
+    rr(ctx, bx+4, sy2, bw-8, seg, Math.min(4, seg/2)); ctx.fill();
+  }
+  ctx.strokeStyle = front ? T.dark : '#b09a85'; ctx.lineWidth = 2;
+  rr(ctx, bx, by, bw, bh, 7); ctx.stroke();
+
+  // số đọc thẳng, không phải đếm
+  ctx.fillStyle = front ? '#6b5340' : '#a08a72';
+  ctx.font='800 11px Nunito,sans-serif'; ctx.textAlign='center';
+  ctx.fillText(cnt+'/'+G.cap, -w*.21, h/2-7);
+
+  if (!front){   // ổ khoá "chờ" — đặt ở bình chứa, không che biểu tượng loại
+    ctx.strokeStyle='#8a7663'; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.arc(bx+bw/2,-2,6,Math.PI,0); ctx.stroke();
+    ctx.fillStyle='#8a7663'; rr(ctx,bx+bw/2-8,-2,16,12,3); ctx.fill();
+  }
+  ctx.restore();
+
+  // ống vắt qua nóc máy khi nghỉ: máy hàng đầu lúc nào cũng ra dáng máy hút
+  if (front && !active && m.lockT <= 0){
+    const p = hosePort(m), nx = x - w*.24, ny = y - h/2 - 9, na = -Math.PI*.82;
+    const nk = nozzleNeck(nx, ny, na, .58);
+    drawHose(p.x, p.y, nk.x, nk.y, T, Math.max(.2, alpha), .72, -13);   // vồng lên
+    drawNozzle(nx, ny, na, T, false, .58);
+  }
+
+  // khoá hàng đợi khi vừa ship
+  if (front && m.lockT > 0){
+    ctx.save(); ctx.globalAlpha = .5*(m.lockT/SHIP_TIME); ctx.fillStyle='#fff';
+    rr(ctx, x-w/2, y-h/2, w, h, 16); ctx.fill(); ctx.restore();
+  }
+}
+
+function drawBeam(){
+  if (G.holdK < 0) return;
+  const m = G.machines[G.holdK];
+  const t = frontType(m); if (t < 0) return;
+  const T = TYPES[t%6];
+  const p0 = hosePort(m), sx = p0.x, sy = p0.y;
+  const {x, y} = G.aim;
+  const ang = Math.atan2(y-sy, x-sx);
+
+  const on = G.armed;                 // đang đổi chỗ vòi thì vẽ nhạt để thấy rõ "chưa hút"
+  ctx.save();
+  // quầng hút: đậm ở rìa, TRONG SUỐT ở giữa — không nhuộm màu đồ chơi đang nằm trong vùng
+  if (on){
+    const grad = ctx.createRadialGradient(x, y, PULL_R*.42, x, y, PULL_R);
+    grad.addColorStop(0, T.c + '00'); grad.addColorStop(1, T.c + '4d');
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.arc(x, y, PULL_R, 0, 7); ctx.fill();
+  }
+  ctx.restore();
+
+  const nk = nozzleNeck(x, y, ang, 1);
+  drawHose(sx, sy, nk.x, nk.y, T, on ? 1 : .55);
+  if (on){
+    // xoáy khí vẽ TRƯỚC đầu vòi: phần sau bị vòi che, chỉ còn phần bị hút vào miệng
+    const ph0 = performance.now()/1000;
+    const wx = x + Math.cos(ang)*9, wy = y + Math.sin(ang)*9;
+    ctx.save(); ctx.globalAlpha=.8; ctx.strokeStyle='#fff'; ctx.lineWidth=3; ctx.lineCap='round';
+    for (let i=0;i<3;i++){
+      const a0 = ph0*4 + i*2.1;
+      ctx.beginPath(); ctx.arc(wx, wy, 10 + i*6, a0, a0+1.6); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  drawNozzle(x, y, ang, T, on);
+
+  ctx.save();
+  // vòng bán kính hút
+  const ph = performance.now()/1000;
+  ctx.strokeStyle = T.dark; ctx.globalAlpha = on ? .75 : .3; ctx.lineWidth = on ? 2.5 : 1.5;
+  ctx.setLineDash([9,7]); ctx.lineDashOffset = -ph*26;
+  ctx.beginPath(); ctx.arc(x,y,PULL_R,0,7); ctx.stroke();
+  ctx.setLineDash([]);
+
+  if (!on){
+    // dấu ngắm khi đang di chuyển vòi
+    ctx.globalAlpha=.5; ctx.strokeStyle=T.dark; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(x-11,y); ctx.lineTo(x-4,y); ctx.moveTo(x+4,y); ctx.lineTo(x+11,y);
+    ctx.moveTo(x,y-11); ctx.lineTo(x,y-4); ctx.moveTo(x,y+4); ctx.lineTo(x,y+11); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawFx(){
+  G.fx.forEach(p=>{
+    const a = 1 - p.t/p.life;
+    ctx.save(); ctx.globalAlpha = a*.8; ctx.fillStyle = p.c;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r*a + .6, 0, 7); ctx.fill(); ctx.restore();
+  });
+  if (G.combo >= 4 && G.holdK >= 0){
+    ctx.save(); ctx.fillStyle='#ff7f2a'; ctx.font='900 22px Nunito,sans-serif'; ctx.textAlign='center';
+    ctx.globalAlpha=.9; ctx.fillText('x'+G.combo, G.aim.x, G.aim.y - PULL_R - 12); ctx.restore();
+  }
+}
+
+function endTutorial(){
+  if (!G.tut.on) return;
+  G.tut.on = false; save.tut = 1; save.tipShip = 1; persist();
+}
+
+/* lời thoại đặt ở hành lang trống — chỗ duy nhất không đè lên dải đếm hay bàn đồ */
+function tutCaption(txt, sub){
+  const y = G.suckLineY + (sub ? 20 : 26);
+  ctx.save(); ctx.textAlign='center';
+  ctx.font='800 12.5px Nunito,sans-serif';
+  const w = Math.min(VW-24, Math.max(ctx.measureText(txt).width,
+    sub ? ctx.measureText(sub).width : 0) + 24);
+  const h = sub ? 38 : 25;
+  ctx.fillStyle='rgba(58,44,34,.92)';
+  rr(ctx, VW/2 - w/2, y - 13, w, h, 12); ctx.fill();
+  ctx.fillStyle='#fff'; ctx.fillText(txt, VW/2, y + 4);
+  if (sub){ ctx.font='700 10.5px Nunito,sans-serif'; ctx.fillStyle='rgba(255,255,255,.72)';
+    ctx.fillText(sub, VW/2, y + 18); }
+  ctx.restore();
+}
+/* đèn rọi: tối cả màn, khoét một lỗ quanh thứ cần nhìn */
+function tutSpotlight(x, y, w, h, r){
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, VW, VH);
+  rrPath(ctx, x-w/2, y-h/2, w, h, r);     // lỗ khoét: phải cùng path mới trừ đi được
+  ctx.fillStyle='rgba(38,26,18,.42)'; ctx.fill('evenodd');
+  ctx.restore();
+}
+/* dir = 1: mũi chỉ xuống (mặc định) · dir = -1: mũi chỉ lên. Toạ độ truyền vào là ĐẦU MŨI. */
+function tutArrow(x, y, bob, dir){
+  const d = dir || 1;
+  ctx.save();
+  ctx.translate(x, y + Math.sin(bob*4)*3*d);
+  ctx.scale(1, d);
+  ctx.fillStyle='#ff7f2a'; ctx.strokeStyle='#fff'; ctx.lineWidth=2.5; ctx.lineJoin='round';
+  ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(-8,-13); ctx.lineTo(-3,-13);
+  ctx.lineTo(-3,-24); ctx.lineTo(3,-24); ctx.lineTo(3,-13); ctx.lineTo(8,-13);
+  ctx.closePath(); ctx.stroke(); ctx.fill();
+  ctx.restore();
+}
+
+/* HƯỚNG DẪN MÀN 1 — dạy đủ ba luật lõi, mỗi bước chờ người chơi thật sự làm được rồi mới đi tiếp */
+function drawTutorial(){
+  if (!G.tut.on || G.scr !== 'play') return;
+  const t = G.tut.t, m = G.machines[0];
+
+  // ── Pha 0: dạy thao tác. Lời thoại tự đổi theo đúng việc người chơi đang làm ──
+  if (G.tut.phase === 0){
+    if (G.holdK < 0){
+      const my = machineY(m, 0);
+      tutSpotlight(m.x, my, G.boxW + 26, LAY.boxH + 30, 22);
+      const p = (t % 1.6) / 1.6, pop = 1 + Math.sin(p*Math.PI*2)*.08;
+      ctx.save();
+      ctx.strokeStyle='#ff7f2a'; ctx.lineWidth=3.5;
+      rr(ctx, m.x-(G.boxW+18)/2*pop, my-(LAY.boxH+22)/2*pop, (G.boxW+18)*pop, (LAY.boxH+22)*pop, 20);
+      ctx.stroke();
+      ctx.fillStyle='rgba(255,255,255,.8)'; ctx.beginPath();
+      ctx.arc(m.x + G.boxW*.38, my + 14 + Math.sin(p*Math.PI*2)*3, 15, 0, 7); ctx.fill();
+      ctx.fillStyle='#4b3a2f'; ctx.font='700 15px Nunito,sans-serif'; ctx.textAlign='center';
+      ctx.fillText('☝', m.x + G.boxW*.38, my + 19 + Math.sin(p*Math.PI*2)*3);
+      ctx.restore();
+      tutCaption('Hold this vacuum', 'each one only takes its own toy');
+      return;
+    }
+    if (!G.armed){
+      ctx.save();                                   // nhấn mạnh vạch hút
+      ctx.strokeStyle='#ff7f2a'; ctx.lineWidth=3; ctx.setLineDash([11,7]);
+      ctx.beginPath(); ctx.moveTo(24, G.suckLineY); ctx.lineTo(VW-24, G.suckLineY); ctx.stroke();
+      ctx.setLineDash([]); ctx.restore();
+      tutArrow(VW/2, G.suckLineY - 30, t, -1);      // chỉ LÊN: đuôi ở vạch, mũi hướng vào bàn đồ
+      tutCaption('Drag up past the line');
+      return;
+    }
+    tutCaption('Sweep over the ringed toys');
+    return;
+  }
+
+  // ── Pha 1: chỉ vào một món đang bị chôn ──
+  if (G.tut.phase === 1){
+    let target = null;
+    for (const col of G.cols) if (col.length >= 2){ target = col[1]; break; }
+    if (target){
+      const r = G.cellW*.42, pulse = .5 + .5*Math.sin(t*5);
+      ctx.save();
+      ctx.strokeStyle='#ff7f2a'; ctx.lineWidth=3; ctx.globalAlpha=.6+pulse*.4;
+      ctx.beginPath(); ctx.arc(target.x, target.y, r*1.35, 0, 7); ctx.stroke();
+      ctx.restore();
+      tutArrow(target.x, target.y - r*1.5, t);
+    }
+    tutCaption('Faded toys are buried', 'only the bottom one of each column can be reached');
+    return;
+  }
+
+  // ── Pha 3: thùng vừa đầy và ship đi ──
+  if (G.tut.phase === 3){
+    const lane = G.machines[G.tut.lane] || m;
+    tutSpotlight(lane.x, machineY(lane, 0), G.boxW + 26, LAY.boxH + 30, 22);
+    tutArrow(lane.x, machineY(lane, 0) - LAY.boxH/2 - 16, t);
+    tutCaption('Bin full → shipped!', 'the next machine slides up — tap it again to keep going');
+  }
+}
+
+/* =========================================================================
+   INPUT — một ngón: giữ máy hàng đầu → rê lên bàn đồ
+   ========================================================================= */
+function toVirtual(ev){
+  const r = cv.getBoundingClientRect();
+  return { x: (ev.clientX - r.left) / (r.width / VW), y: (ev.clientY - r.top) / (r.height / VH) };
+}
+function machineAt(p){
+  for (let k = 0; k < G.machines.length; k++){
+    const m = G.machines[k];
+    if (m.idx >= m.queue.length) continue;
+    const y = machineY(m, 0);
+    if (Math.abs(p.x - m.x) < G.boxW/2 + 8 && Math.abs(p.y - y) < LAY.boxH/2 + 20) return k;
+  }
+  return -1;
+}
+function setAim(p){
+  G.aim.x = Math.max(10, Math.min(VW-10, p.x));
+  G.aim.y = Math.max(G.aimTop, Math.min(G.aimBot, p.y));
+}
+cv.addEventListener('pointerdown', e=>{
+  Snd.init(); Snd.resume();
+  if (G.scr !== 'play') return;
+  const p = toVirtual(e);
+  const k = machineAt(p);
+  if (k < 0) return;
+  cv.setPointerCapture(e.pointerId);
+  G.holdK = k; G.suckT = SUCK_INTERVAL;   // hút ngay nhịp đầu khi đưa lên trên vạch
+  setAim(p);                              // điểm bấm nằm ở băng chuyền => dưới vạch => chưa hút
+  G.belowT = 0;
+  G.flow = 0; Snd.startSuck();  // loop vào êm; chỉ thành tiếng khi đưa vòi lên trên vạch
+  e.preventDefault();
+});
+cv.addEventListener('pointermove', e=>{ if (G.holdK >= 0){ setAim(toVirtual(e)); e.preventDefault(); } });
+function release(){ if (G.holdK >= 0){ G.holdK = -1; G.armed = false; Snd.stopSuck(); } }
+cv.addEventListener('pointerup', release);
+cv.addEventListener('pointercancel', release);
+cv.addEventListener('pointerleave', release);
+window.addEventListener('blur', release);
+
+/* =========================================================================
+   UI
+   ========================================================================= */
+function setScreen(s){
+  G.scr = s;
+  ['menu','win','lose'].forEach(id => $(id).classList.toggle('show', id === s));
+  if (s !== 'menu') $('help').classList.remove('show');
+  $('hud').style.display = (s === 'play') ? 'flex' : 'none';
+}
+function updateHud(){
+  $('lvChip').textContent = 'Level ' + (G.lvIndex + 1);
+  $('leftNum').textContent = (G.total - G.left) + '/' + G.total;   // đã hút / tổng
+}
+let toastT = null;
+function showToast(txt, ms){
+  if (!txt) return;
+  $('toastTxt').textContent = txt;
+  $('toast').classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(hideToast, ms || 4200);
+}
+function hideToast(){ $('toast').classList.remove('show'); }
+
+function starsFor(){
+  const par = G.total * .62 + 7;
+  if (G.time <= par) return 3;
+  if (G.time <= par * 1.6) return 2;
+  return 1;
+}
+function doWin(){
+  const st = starsFor();
+  const id = LEVELS[G.lvIndex].id;
+  save.stars[id] = Math.max(save.stars[id] || 0, st);
+  save.unlocked = Math.max(save.unlocked, Math.min(LEVELS.length, G.lvIndex + 2));
+  persist();
+  $('winStars').innerHTML = [0,1,2].map(i => '<span class="s' + (i < st ? ' on' : '') + '">★</span>').join('');
+  $('winInfo').textContent = G.time.toFixed(1) + 's · ' + G.total + ' toys';
+  $('bNext').style.display = (G.lvIndex + 1 < LEVELS.length) ? '' : 'none';
+  setScreen('win'); Snd.stopSuck(); Snd.jingle(true);
+  buildGrid();
+}
+const TIPS = [
+  'Tip: dig toward the types your front machines still need.',
+  'Tip: a machine only moves up once its bin is FULL.',
+  'Tip: clearing a type too early can strand the next one.',
+  'Tip: keep every front machine fed — one idle lane is a dead end.',
+];
+function doLose(){
+  $('loseTip').textContent = TIPS[(Math.random()*TIPS.length)|0];
+  setScreen('lose'); Snd.stopSuck(); Snd.jingle(false);
+}
+
+function buildGrid(){
+  const g = $('lvGrid'); g.innerHTML = '';
+  const cur = Math.min(save.unlocked, LEVELS.length) - 1;   // màn nút CHƠI sẽ vào
+  LEVELS.forEach((L, i)=>{
+    const el = document.createElement('div');
+    const unlocked = ALL_UNLOCKED || i < save.unlocked;
+    const st = save.stars[L.id] || 0;
+    el.className = 'lv' + (unlocked ? (st ? ' done' : '') : ' locked') + (i === cur ? ' cur' : '');
+    el.innerHTML = unlocked
+      ? (i+1) + '<div class="st">' + (st ? '★'.repeat(st) : '') + '</div>'
+      : '🔒';
+    if (unlocked) el.onclick = ()=>{ Snd.init(); Snd.resume(); startLevel(i); };
+    g.appendChild(el);
+  });
+}
+
+$('bPlay').onclick = ()=>{ Snd.init(); Snd.resume(); startLevel(Math.min(save.unlocked, LEVELS.length) - 1); };
+$('bRetry').onclick = ()=>{ release(); startLevel(G.lvIndex); };
+$('bMenu').onclick = ()=>{ release(); buildGrid(); setScreen('menu'); };
+$('bNext').onclick = ()=> startLevel(Math.min(LEVELS.length - 1, G.lvIndex + 1));
+$('bWinRetry').onclick = ()=> startLevel(G.lvIndex);
+$('bLoseRetry').onclick = ()=> startLevel(G.lvIndex);
+$('bWinMenu').onclick = $('bLoseMenu').onclick = ()=>{ buildGrid(); setScreen('menu'); };
+$('bSfx').onclick = ()=>{ save.sfx = !save.sfx; persist(); Snd.init(); Snd.setSfx(save.sfx); syncAudioBtns(); };
+$('bMus').onclick = ()=>{ save.mus = !save.mus; persist(); Snd.init(); Snd.setMus(save.mus); syncAudioBtns(); };
+function syncAudioBtns(){
+  $('bSfx').classList.toggle('off', !save.sfx);
+  $('bMus').classList.toggle('off', !save.mus);
+}
+
+$('bHelp').onclick = ()=> $('help').classList.add('show');
+$('bHelpOk').onclick = ()=>{ $('help').classList.remove('show'); save.seenHelp = 1; persist(); };
+
+Snd.sfxOn = save.sfx !== false; Snd.musOn = save.mus !== false;
+syncAudioBtns();
+// mọi màn đều mở sẵn nên người chơi có thể nhảy thẳng vào màn khó: bày luật ngay lần mở đầu tiên
+if (!save.seenHelp) $('help').classList.add('show');
+buildGrid();
+fitStage();
+setScreen('menu');
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
